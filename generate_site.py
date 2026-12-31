@@ -1,17 +1,42 @@
 import os
 import glob
 from datetime import datetime
+from urllib.parse import quote
 
 # 配置
 MODEL_DIR = "Model"
 ROOT_INDEX = "index.html"
-IMAGE_EXTENSIONS = ['*.jpg', '*.jpeg', '*.png', '*.gif', '*.webp']
+IMAGE_EXTENSIONS = ['*.jpg', '*.jpeg', '*.png', '*.gif', '*.webp', '*.avif', '*.bmp', '*.svg']
+
+def is_valid_image(path):
+    """通过文件头判断是否为真实图片，避免把空文本或误命名文件当成图片。"""
+    try:
+        with open(path, 'rb') as f:
+            head = f.read(16)
+    except OSError:
+        return False
+
+    if head.startswith(b'\x89PNG\r\n\x1a\n'):
+        return True
+    if head.startswith(b'\xff\xd8\xff'):
+        return True
+    if head.startswith(b'GIF87a') or head.startswith(b'GIF89a'):
+        return True
+    if head.startswith(b'RIFF') and head[8:12] == b'WEBP':
+        return True
+    if head.startswith(b'BM'):
+        return True
+    if head.lstrip().startswith(b'<svg'):
+        return True
+    return False
 
 def get_images(folder_path):
-    """获取文件夹内所有图片文件，按文件名排序"""
+    """获取文件夹内所有真实图片文件，按文件名排序。"""
     images = []
     for ext in IMAGE_EXTENSIONS:
-        images.extend(glob.glob(os.path.join(folder_path, ext)))
+        for path in glob.glob(os.path.join(folder_path, ext)):
+            if os.path.isfile(path) and is_valid_image(path):
+                images.append(path)
     images.sort()
     return images
 
@@ -25,9 +50,10 @@ def generate_detail_html(model_name, image_filenames):
     
     img_tags = ""
     for img_name in image_filenames:
+        img_src = quote(img_name)
         img_tags += f'''
         <div class="img-item">
-            <img src="{img_name}" alt="{model_name} - {img_name}" loading="lazy">
+            <img src="{img_src}" alt="{model_name} - {img_name}" loading="lazy">
         </div>'''
 
     html_content = f"""<!DOCTYPE html>
@@ -153,10 +179,9 @@ def main():
                 print(f"已生成详情页: {detail_path}")
                 
                 # --- 动作 B: 收集信息用于生成主页 ---
-                # 主页链接指向: Model/子文件夹名/index.html
-                link_path = f"{item}/index.html"
-                # 封面图路径: Model/子文件夹名/第一张图片.jpg
-                cover_path = f"{item}/{image_filenames[0]}"
+                # 首页位于根目录，因此必须带上 Model/ 前缀
+                link_path = quote(f"{MODEL_DIR}/{item}/index.html", safe="/")
+                cover_path = quote(f"{MODEL_DIR}/{item}/{image_filenames[0]}", safe="/")
                 
                 models_info.append({
                     'name': item,
