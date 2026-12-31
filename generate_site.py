@@ -47,7 +47,12 @@ def generate_detail_html(model_name, image_filenames):
     """
     if not image_filenames:
         return None
-    
+
+    # 详情页位于 MODEL_DIR/模型名/index.html，需要逐级返回站点根目录
+    model_dir_depth = len([part for part in MODEL_DIR.split("/") if part])
+    root_prefix = "../" * (model_dir_depth + 1)
+    back_href = f"{root_prefix}index.html"
+
     img_tags = ""
     for img_name in image_filenames:
         img_src = quote(img_name)
@@ -77,7 +82,7 @@ def generate_detail_html(model_name, image_filenames):
     <div class="container">
         <header>
             <h1>{model_name}</h1>
-            <a href="../index.html" class="back-btn">&larr; 返回首页</a>
+            <a href="{back_href}" class="back-btn">&larr; 返回首页</a>
         </header>
         <div class="gallery">
             {img_tags}
