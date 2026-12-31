@@ -3,16 +3,21 @@ name: Deploy Model Gallery to GitHub Pages
 on:
   push:
     branches:
-      - main
+      - main # 或者你的默认分支名称，如 master
     paths:
-      - 'Model/**'
+      - 'Model/**' # 只有当 Model 文件夹变动时才触发，节省资源
       - 'generate_site.py'
 
-# 赋予 GITHUB_TOKEN 必要的权限
+# 设置权限
 permissions:
   contents: read
   pages: write
   id-token: write
+
+# 允许一次并发部署
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -26,14 +31,17 @@ jobs:
         with:
           python-version: '3.x'
 
-      - name: Generate Static Site
+      - name: Generate HTML files
         run: |
           python generate_site.py
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v4
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          # 上传整个根目录，因为 index.html 在根目录，Model 文件夹也在根目录
+          # 上传根目录，因为 index.html 在根目录，Model 文件夹也在根目录
           path: '.'
 
   deploy:
